@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>環境噪音每小時資料助手</title>
+<style>
+:root{
+  --bg:#f4f7fb; --card:#ffffff; --ink:#172033; --muted:#667085;
+  --line:#d9e1ec; --accent:#2563eb; --accent2:#0f766e; --warn:#b45309;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1180px;margin:auto;padding:18px}
+header{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(1.35rem,3vw,2rem);margin:0}
+.sub{color:var(--muted);font-size:.92rem}
+.badge{padding:7px 10px;border-radius:999px;background:#fff7ed;color:var(--warn);border:1px solid #fed7aa;font-weight:700;font-size:.82rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 22px rgba(15,23,42,.05)}
+.card h2{font-size:1.02rem;margin:0 0 12px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-size:.83rem;color:var(--muted);margin-bottom:5px}
+input,select,button{font:inherit}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink)}
+input:focus,select:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+.full{grid-column:1/-1}
+.device-info{margin-top:10px;padding:10px 12px;background:#eff6ff;border-radius:10px;font-size:.9rem;line-height:1.7}
+.scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.scene{border:1px solid var(--line);background:white;border-radius:12px;padding:11px;text-align:left;cursor:pointer}
+.scene.active{border-color:var(--accent);background:#eff6ff;box-shadow:inset 0 0 0 1px var(--accent)}
+.scene b{display:block;margin-bottom:3px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{border:0;border-radius:10px;padding:11px 16px;cursor:pointer;font-weight:700}
+.primary{background:var(--accent);color:white}
+.secondary{background:#e2e8f0;color:#243044}
+.success{background:var(--accent2);color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{padding:12px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+.stat span{display:block;color:var(--muted);font-size:.8rem}
+.stat strong{font-size:1.15rem}
+canvas{width:100%;height:270px;border:1px solid var(--line);border-radius:12px;background:white}
+.table-wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:900px;font-size:.84rem}
+th,td{padding:8px 9px;border-bottom:1px solid #e8edf4;text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:#eef4fb;z-index:1}
+th:nth-child(1),td:nth-child(1),th:nth-child(2),td:nth-child(2){text-align:left}
+.note{font-size:.82rem;color:var(--muted);line-height:1.6;margin-top:8px}
+@media(max-width:800px){
+  .grid{grid-template-columns:1fr}
+  .fields{grid-template-columns:1fr}
+  .summary{grid-template-columns:repeat(2,1fr)}
+  header{align-items:flex-start;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>環境噪音每小時資料助手</h1>
+    <div class="sub">依日期、星期、時段與監測情境產生自然連續的每小時模擬資料</div>
+  </div>
+  <div class="badge">模擬／測試用途</div>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>基本資料</h2>
+    <div class="fields">
+      <div><label>專案名稱</label><input id="project" placeholder="例如 14502"></div>
+      <div><label>測點編號</label><input id="point" placeholder="例如 N14-07"></div>
+      <div><label>開始日期時間</label><input id="start" type="datetime-local"></div>
+      <div><label>結束日期時間</label><input id="end" type="datetime-local"></div>
+      <div><label>公司儀器代號</label><select id="device"></select></div>
+      <div><label>日期判斷</label>
+        <select id="dayMode">
+          <option value="auto">自動依星期</option>
+          <option value="weekday">全部視為平日</option>
+          <option value="holiday">全部視為假日</option>
+        </select>
+      </div>
+    </div>
+    <div class="device-info" id="deviceInfo"></div>
+  </section>
+
+  <section class="card">
+    <h2>監測環境</h2>
+    <div class="scenes" id="scenes"></div>
+    <div class="fields" style="margin-top:12px">
+      <div><label>整體強度微調（dB）</label><input id="offset" type="number" value="0" step="0.5" min="-12" max="12"></div>
+      <div><label>偶發事件強度</label>
+        <select id="eventLevel">
+          <option value="low">少</option>
+          <option value="normal" selected>普通</option>
+          <option value="high">多</option>
+        </select>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="actions">
+  <button class="primary" id="generate">產生每小時資料</button>
+  <button class="secondary" id="clear">清除</button>
+  <button class="success" id="download" disabled>下載 TXT</button>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <h2>結果摘要</h2>
+  <div class="summary">
+    <div class="stat"><span>資料筆數</span><strong id="count">0</strong></div>
+    <div class="stat"><span>Leq 平均</span><strong id="avg">—</strong></div>
+    <div class="stat"><span>最高 Lmax</span><strong id="peak">—</strong></div>
+    <div class="stat"><span>量測時數</span><strong id="hours">0</strong></div>
+  </div>
+</section>
+
+<section class="card" style="margin-top:14px">
+  <h2>Leq 日夜趨勢</h2>
+  <canvas id="chart" width="1100" height="300"></canvas>
+  <div class="note">曲線由時段基準、平假日差異、前後小時連續性與偶發事件共同形成。</div>
+</section>
+
+<section class="card" style="margin-top:14px">
+  <h2>每小時資料預覽</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>編號</th><th>時間</th><th>Leq</th><th>Lmax</th><th>L5</th><th>L10</th><th>L50</th><th>L90</th><th>L95</th><th>Lmin</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</section>
+</div>
+
+<script>
+const devices = {
+  NA:["RION NL-32","00251143","314140"], NB:["RION NL-32","00482589","323132"],
+  NC:["RION NL-53","00930576","24215"], ND:["RION NL-53","00930577","24216"],
+  NE:["RION NL-52","00186658","12797"], NF:["RION NL-53","00351987","27425"],
+  NG:["RION NL-53","00351988","27426"], NI:["RION NL-31","00320536","323107"],
+  NJ:["RION NL-31","00320537","322347"], NK:["RION NL-32","00240678","323105"],
+  NL:["RION NL-32","00640780","323131"], NM:["RION NL-31","00541645","323104"],
+  NN:["RION NL-31","00541646","321261"], NO:["RION NL-32","00851395","323106"],
+  NP:["RION NL-32","00851396","322966"], NQ:["RION NA-28","00480846","26524"],
+  NR:["RION NA-28","01001530","17413"], NT:["RION NL-52","00843188","06732"],
+  NU:["RION NL-52","00843189","17465"], NV:["RION NL-52","00843190","19552"],
+  NW:["RION NL-52","00843191","19459"], NX:["RION NL-52","00843192","12878"]
+};
+
+const scenes = {
+  road:{icon:"🚗",name:"市區道路",base:[58,56,54,53,54,57,63,69,72,70,69,68,68,68,69,70,72,74,73,70,67,64,61,59],weekend:-2,vol:1.5,event:5},
+  industrial:{icon:"🏭",name:"工業區",base:[54,53,52,52,53,57,62,66,68,69,69,69,68,68,69,69,69,68,66,63,60,58,56,55],weekend:-4,vol:1.2,event:4},
+  residential:{icon:"🏘️",name:"住宅區",base:[48,46,44,43,44,47,52,57,60,59,58,57,56,56,57,58,59,61,60,58,55,53,51,49],weekend:-1,vol:1.0,event:3},
+  school:{icon:"🏫",name:"學校",base:[43,42,41,41,42,46,54,63,67,64,62,61,59,61,65,68,64,58,52,48,46,45,44,43],weekend:-8,vol:1.6,event:4},
+  quiet:{icon:"🌙",name:"夜間安靜",base:[41,40,39,39,39,41,44,47,49,49,48,47,47,47,48,48,49,50,49,47,45,44,43,42],weekend:0,vol:.7,event:2},
+  airport:{icon:"✈️",name:"機場附近",base:[55,53,51,50,51,55,61,66,69,70,70,70,70,71,71,71,70,69,67,64,61,59,57,56],weekend:-1,vol:1.5,event:8},
+  construction:{icon:"🚧",name:"營建工地",base:[44,43,42,42,43,46,52,62,69,71,71,70,62,68,71,70,69,61,52,48,46,45,44,44],weekend:-6,vol:1.8,event:7},
+  truck:{icon:"🚛",name:"大型車道路",base:[53,51,50,49,50,55,61,66,68,67,66,65,65,65,66,67,69,71,70,66,62,59,56,54],weekend:-2,vol:1.7,event:9}
+};
+
+let selectedScene="road";
+let rows=[];
+
+const $=id=>document.getElementById(id);
+function init(){
+  Object.keys(devices).forEach(k=>{
+    const o=document.createElement("option"); o.value=k; o.textContent=`${k}｜${devices[k][0]}`; $("device").appendChild(o);
+  });
+  $("device").value="NP";
+  updateDevice();
+  Object.entries(scenes).forEach(([k,s])=>{
+    const b=document.createElement("button"); b.type="button"; b.className="scene"+(k===selectedScene?" active":"");
+    b.dataset.key=k; b.innerHTML=`<b>${s.icon} ${s.name}</b><span>${sceneDesc(k)}</span>`;
+    b.onclick=()=>{selectedScene=k;document.querySelectorAll(".scene").forEach(x=>x.classList.toggle("active",x.dataset.key===k));};
+    $("scenes").appendChild(b);
+  });
+  const now=new Date(); now.setMinutes(0,0,0);
+  const end=new Date(now.getTime()+48*3600000);
+  $("start").value=toLocalInput(now); $("end").value=toLocalInput(end);
+}
+function sceneDesc(k){
+  return {road:"上下班尖峰明顯",industrial:"工作時段穩定偏高",residential:"凌晨低、晚間下降",school:"上放學時段較高",quiet:"背景低、偶發聲響",airport:"飛機事件拉高 Lmax",construction:"施工時段升高",truck:"重車尖峰與波動較大"}[k];
+}
+function updateDevice(){
+  const [m,sn,cert]=devices[$("device").value];
+  $("deviceInfo").innerHTML=`<b>${$("device").value}｜${m}</b><br>主機序號：${sn}　校正／管理編號：${cert}<br>預設輸出：A 頻率權衡、Fast、1 sec`;
+}
+function toLocalInput(d){
+  const p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function gauss(){
+  let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function isHoliday(d,mode){if(mode==="weekday")return false;if(mode==="holiday")return true;return d.getDay()===0||d.getDay()===6}
+function fmtDate(d,ms=true){
+  const p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:00:00${ms?":000":""}`;
+}
+function generate(){
+  const start=new Date($("start").value), end=new Date($("end").value);
+  if(!isFinite(start)||!isFinite(end)||end<=start){alert("請確認開始與結束時間。");return}
+  const diff=(end-start)/3600000;
+  if(diff>24*31){alert("第一版最多產生 31 天資料。");return}
+  const s=scenes[selectedScene], offset=Number($("offset").value)||0;
+  const eventMul={low:.45,normal:1,high:1.65}[$("eventLevel").value];
+  rows=[]; let prev=null;
+  const firstIndex = start.getHours()===0 ? 1 : start.getHours()+1;
+  for(let i=0, t=new Date(start); t<end; i++,t=new Date(t.getTime()+3600000)){
+    const h=t.getHours(), hol=isHoliday(t,$("dayMode").value);
+    let target=s.base[h]+(hol?s.weekend:0)+offset;
+    const continuity=prev===null?target:prev+(target-prev)*0.58;
+    let l50=continuity+gauss()*s.vol;
+    const eventChance=(selectedScene==="airport"?0.45:selectedScene==="construction"&&h>=8&&h<=17?0.35:0.16)*eventMul;
+    const event=Math.random()<eventChance;
+    const burst=event ? s.event*(0.55+Math.random()*.9)*eventMul : 0;
+    const spread=clamp(8+Math.random()*5+s.vol*1.5,7,17);
+    let l90=l50-(4.0+Math.random()*2.4);
+    let l95=l90-(0.4+Math.random()*1.1);
+    let lmin=l95-(1.0+Math.random()*3.2);
+    let l10=l50+(5.0+Math.random()*3.5)+(event?burst*.18:0);
+    let l5=l10+(1.5+Math.random()*2.8)+(event?burst*.10:0);
+    let lmax=l5+(10+Math.random()*8)+burst;
+    let leq=l50+(4.0+Math.random()*3.3)+(event?burst*.10:0);
+    [leq,lmax,l5,l10,l50,l90,l95,lmin]=[leq,lmax,l5,l10,l50,l90,l95,lmin].map(x=>Math.round(x*10)/10);
+    lmax=Math.max(lmax,l5+.1); l5=Math.max(l5,l10+.1); l10=Math.max(l10,l50+.1);
+    l50=Math.max(l50,l90+.1); l90=Math.max(l90,l95+.1); l95=Math.max(l95,lmin+.1);
+    rows.push({no:firstIndex+i,time:new Date(t),leq,lmax,l5,l10,l50,l90,l95,lmin,holiday:hol,event});
+    prev=l50;
+  }
+  render();
+}
+function render(){
+  $("tbody").innerHTML=rows.map(r=>`<tr><td>${r.no}</td><td>${fmtDate(r.time)}</td><td>${r.leq.toFixed(1)}</td><td>${r.lmax.toFixed(1)}</td><td>${r.l5.toFixed(1)}</td><td>${r.l10.toFixed(1)}</td><td>${r.l50.toFixed(1)}</td><td>${r.l90.toFixed(1)}</td><td>${r.l95.toFixed(1)}</td><td>${r.lmin.toFixed(1)}</td></tr>`).join("");
+  $("count").textContent=rows.length;
+  $("hours").textContent=rows.length;
+  $("avg").textContent=rows.length?(rows.reduce((a,b)=>a+b.leq,0)/rows.length).toFixed(1)+" dB":"—";
+  $("peak").textContent=rows.length?Math.max(...rows.map(r=>r.lmax)).toFixed(1)+" dB":"—";
+  $("download").disabled=!rows.length;
+  drawChart();
+}
+function drawChart(){
+  const c=$("chart"),ctx=c.getContext("2d"),w=c.width,h=c.height;
+  ctx.clearRect(0,0,w,h); ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+  if(!rows.length)return;
+  const vals=rows.map(r=>r.leq), min=Math.floor(Math.min(...vals)-4), max=Math.ceil(Math.max(...vals)+4);
+  const L=55,R=20,T=20,B=42, pw=w-L-R,ph=h-T-B;
+  ctx.strokeStyle="#d8e0ea";ctx.lineWidth=1;ctx.font="12px sans-serif";ctx.fillStyle="#667085";
+  for(let i=0;i<=5;i++){
+    const y=T+ph*i/5,v=max-(max-min)*i/5;
+    ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();ctx.fillText(v.toFixed(0),8,y+4);
+  }
+  ctx.strokeStyle="#2563eb";ctx.lineWidth=2;ctx.beginPath();
+  rows.forEach((r,i)=>{
+    const x=L+(rows.length===1?0:pw*i/(rows.length-1));
+    const y=T+ph*(max-r.leq)/(max-min);
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  });ctx.stroke();
+  const step=Math.max(1,Math.ceil(rows.length/8));
+  ctx.fillStyle="#667085";
+  for(let i=0;i<rows.length;i+=step){
+    const x=L+(rows.length===1?0:pw*i/(rows.length-1));
+    const d=rows[i].time; const label=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}`;
+    ctx.save();ctx.translate(x,h-10);ctx.rotate(-.45);ctx.fillText(label,0,0);ctx.restore();
+  }
+}
+function downloadTxt(){
+  if(!rows.length)return;
+  const code=$("device").value, [model]=devices[code];
+  const start=new Date($("start").value), end=new Date($("end").value);
+  const lines=[
+    "資料性質：模擬／測試資料",
+    `儀器代號：${code}`,
+    `儀器型號：${model}`,
+    "頻率權衡：A",
+    "",
+    "時間權衡：Fast",
+    "",
+    "帶/高通濾波器：-",
+    "",
+    "低通濾波器：-",
+    "",
+    "取樣方式：1sec",
+    "",
+    `開始時間：${fmtDate(start,false)}`,
+    "",
+    `結束時間：${fmtDate(end,false)}`,
+    "",
+    "",
+    "編號\t時間\tLeq\tLmax\tL5\tL10\tL50\tL90\tL95\tLmin",
+    ...rows.map(r=>`${r.no}\t${fmtDate(r.time)}\t ${r.leq.toFixed(1)}\t ${r.lmax.toFixed(1)}\t ${r.l5.toFixed(1)}\t ${r.l10.toFixed(1)}\t ${r.l50.toFixed(1)}\t ${r.l90.toFixed(1)}\t ${r.l95.toFixed(1)}\t ${r.lmin.toFixed(1)}`)
+  ];
+  const bom="\uFEFF", blob=new Blob([bom+lines.join("\r\n")],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  const p=$("project").value.trim()||"PROJECT", point=$("point").value.trim()||"POINT";
+  a.download=`${p}_${point}_${code}_${rows[0]?.holiday?"假日":"平日"}_SIM.TXT`;
+  a.click();URL.revokeObjectURL(a.href);
+}
+function clearAll(){
+  rows=[];$("project").value="";$("point").value="";$("offset").value=0;$("eventLevel").value="normal";render();
+}
+$("device").addEventListener("change",updateDevice);
+$("generate").addEventListener("click",generate);
+$("download").addEventListener("click",downloadTxt);
+$("clear").addEventListener("click",clearAll);
+init();render();
+</script>
+</body>
+</html>
